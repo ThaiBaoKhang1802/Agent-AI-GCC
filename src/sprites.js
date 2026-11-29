@@ -51,52 +51,23 @@
     S.errors[key] = null;
   }
 
-  async function load(key, path, removeWhite) {
-    try {
-      const response = await fetch(path, { cache: 'no-cache' });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const buffer = await response.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-      const isWebP = bytes[0] === 82 && bytes[1] === 73 &&
-        bytes[2] === 70 && bytes[3] === 70;
-      const isPng = bytes[0] === 137 && bytes[1] === 80 &&
-        bytes[2] === 78 && bytes[3] === 71;
-      if (!isWebP && !isPng) throw new Error('Định dạng ảnh không hợp lệ');
-      const blob = new Blob([buffer], {
-        type: isWebP ? 'image/webp' : 'image/png'
-      });
-      if (typeof createImageBitmap === 'function') {
-        const bitmap = await createImageBitmap(blob);
-        setImage(key, bitmap, removeWhite);
-        bitmap.close && bitmap.close();
-        return;
+  function load(key, path, removeWhite) {
+    // Dùng Image trực tiếp: trình duyệt tự nhận dạng WebP dù tên file là .png.
+    const img = new Image();
+    img.onload = function () {
+      try {
+        setImage(key, img, removeWhite);
+        console.info('[Sprites] loaded', key, img.naturalWidth, img.naturalHeight);
+      } catch (error) {
+        S.errors[key] = error.message;
+        console.error('[Sprites] process failed:', key, error);
       }
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = function () {
-        URL.revokeObjectURL(url);
-        try { setImage(key, img, removeWhite); }
-        catch (error) { S.errors[key] = error.message; console.error(error); }
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(url);
-        S.errors[key] = 'Trình duyệt không giải mã được ' + path;
-        console.error(S.errors[key]);
-      };
-      img.src = url;
-    } catch (error) {
-      // Fallback cho file:// hoặc trình duyệt chặn fetch.
-      const img = new Image();
-      img.onload = function () {
-        try { setImage(key, img, removeWhite); }
-        catch (err) { S.errors[key] = err.message; console.error(err); }
-      };
-      img.onerror = function () {
-        S.errors[key] = 'Không tải được ' + path + ': ' + error.message;
-        console.error(S.errors[key]);
-      };
-      img.src = path;
-    }
+    };
+    img.onerror = function () {
+      S.errors[key] = 'Không thể tải/giải mã ' + path;
+      console.error('[Sprites] load failed:', path);
+    };
+    img.src = path + '?v=2';
   }
 
   S.draw = function (ctx, key, sx, sy, sw, sh, dx, dy, dw, dh, angle) {
