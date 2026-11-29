@@ -51,23 +51,48 @@
     S.errors[key] = null;
   }
 
-  function load(key, path, removeWhite) {
-    // Dùng Image trực tiếp: trình duyệt tự nhận dạng WebP dù tên file là .png.
-    const img = new Image();
-    img.onload = function () {
-      try {
-        setImage(key, img, removeWhite);
-        console.info('[Sprites] loaded', key, img.naturalWidth, img.naturalHeight);
-      } catch (error) {
-        S.errors[key] = error.message;
-        console.error('[Sprites] process failed:', key, error);
-      }
-    };
-    img.onerror = function () {
-      S.errors[key] = 'Không thể tải/giải mã ' + path;
-      console.error('[Sprites] load failed:', path);
-    };
-    img.src = path + '?v=2';
+  async function load(key, path, removeWhite) {
+    function useImage(src, revoke) {
+      const img = new Image();
+      img.onload = function () {
+        if (revoke) URL.revokeObjectURL(src);
+        try {
+          setImage(key, img, removeWhite);
+          console.info('[Sprites] loaded', key, img.naturalWidth, img.naturalHeight);
+        } catch (error) {
+          S.errors[key] = error.message;
+          console.error('[Sprites] process failed:', key, error);
+        }
+      };
+      img.onerror = function () {
+        if (revoke) URL.revokeObjectURL(src);
+        S.errors[key] = 'Không thể giải mã ' + path;
+        console.error('[Sprites] decode failed:', path);
+      };
+      img.src = src;
+    }
+
+    try {
+      const response = await fetch(path + '?v=3', { cache: 'reload' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const buffer = await response.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const isWebP = bytes[0] === 82 && bytes[1] === 73 &&
+        bytes[2] === 70 && bytes[3] === 70;
+      const isPng = bytes[0] === 137 && bytes[1] === 80 &&
+        bytes[2] === 78 && bytes[3] === 71;
+      if (!isWebP && !isPng) throw new Error('Không nhận dạng được PNG/WebP');
+      const blob = new Blob([buffer], {
+        type: isWebP ? 'image/webp' : 'image/png'
+      });
+      const url = URL.createObjectURL(blob);
+      useImage(url, true);
+    } catch (error) {
+      S.errors[key] = error.message;
+      console.error('[Sprites] fetch failed:', path, error);
+      // Fallback: thử để trình duyệt tự nhận dạng file gốc.
+      useImage(path + '?fallback=3', false);
+    }
   }
 
   S.draw = function (ctx, key, sx, sy, sw, sh, dx, dy, dw, dh, angle) {
