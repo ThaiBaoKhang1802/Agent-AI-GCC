@@ -33,40 +33,10 @@
     cam.y = Math.max(0, Math.min(maxY, P.cy() - C.VIEW_H / 2));
   }
 
-  // ---------- HUD tạm ----------
-  function bar(x, y, w, h, frac, color, label) {
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-    ctx.fillStyle = color; ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), h);
-    ctx.fillStyle = '#fff'; ctx.font = '11px monospace'; ctx.textAlign = 'left';
-    ctx.fillText(label, x + 4, y + h - 3);
-  }
-
-  function drawHUD(time) {
-    const P = Game.Player, s = P.stats(), need = P.need();
-    bar(14, 14, 220, 16, P.hp / s.hp, '#d9433b', 'HP ' + Math.ceil(P.hp) + '/' + s.hp);
-    bar(14, 38, 220, 16, P.mp / s.mp, '#3b82d9', 'MP ' + Math.floor(P.mp) + '/' + s.mp);
-    bar(14, 62, 220, 16, need ? P.tuVi / need : 1, '#e0b43a',
-      need ? 'Tu Vi ' + Math.floor(P.tuVi) + '/' + need : 'Tu Vi — Tối đa');
-
-    ctx.fillStyle = s.aura || '#e8e8f0'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left';
-    ctx.fillText('Cảnh giới: ' + s.name + (P.onCushion && P.meditating ? '  (Bồ Đoàn x2)' : ''), 14, 100);
-
-    ctx.textAlign = 'center';
-    if (P.canBreakthrough() && Math.floor(time * 3) % 2 === 0) {
-      ctx.fillStyle = '#ffe27a'; ctx.font = 'bold 18px monospace';
-      ctx.fillText('Tu Vi đã đầy — nhấn [B] để đột phá!', C.VIEW_W / 2, 60);
-    }
-    if (P.msgT > 0) {
-      ctx.globalAlpha = Math.min(1, P.msgT); ctx.fillStyle = '#fff'; ctx.font = '15px monospace';
-      ctx.fillText(P.msg, C.VIEW_W / 2, 90); ctx.globalAlpha = 1;
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '12px monospace';
-    ctx.fillText('WASD/Mũi tên: đi | Chuột trái/J: phi kiếm | C: đả tọa | B: đột phá', C.VIEW_W / 2, C.VIEW_H - 12);
-  }
-
   // ---------- Vòng lặp ----------
   Game.Map.init();
   Game.Player.init();
+  Game.Enemy.init();
   let last = performance.now();
 
   function frame(now) {
@@ -77,6 +47,7 @@
     input.mouseWorld.y = input.mouse.y + cam.y;
     Game.Player.update(dt, input);
     Game.Map.update(dt);
+    Game.Enemy.update(dt);
     input.pressed = {};
     updateCamera();
 
@@ -84,14 +55,16 @@
     ctx.save();
     ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
     Game.Map.draw(ctx, cam, time);
+    Game.Enemy.draw(ctx, time);
     Game.Player.draw(ctx, time);
+    Game.UI.drawWorld(ctx);
     ctx.restore();
 
     if (Game.Player.flash > 0) { // lóe sáng khi đột phá
       ctx.fillStyle = 'rgba(255,255,255,' + Game.Player.flash * 0.9 + ')';
       ctx.fillRect(0, 0, C.VIEW_W, C.VIEW_H);
     }
-    drawHUD(time);
+    Game.UI.draw(ctx, time);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
