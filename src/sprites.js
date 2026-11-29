@@ -39,8 +39,14 @@
     const width = source.width || source.naturalWidth;
     const height = source.height || source.naturalHeight;
     if (!width || !height) throw new Error('Ảnh không có kích thước hợp lệ');
-    S.images[key] = removeWhite
-      ? removeWhiteBackground(source, width, height) : source;
+    if (removeWhite) {
+      S.images[key] = removeWhiteBackground(source, width, height);
+    } else {
+      const copy = document.createElement('canvas');
+      copy.width = width; copy.height = height;
+      copy.getContext('2d').drawImage(source, 0, 0);
+      S.images[key] = copy;
+    }
     S.ready[key] = true;
     S.errors[key] = null;
   }
