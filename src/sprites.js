@@ -4,7 +4,7 @@
 
   function load(key, path, removeWhite) {
     const img = new Image();
-    img.onload = function () {
+    function ready() {
       if (removeWhite) {
         const c = document.createElement('canvas');
         c.width = img.naturalWidth; c.height = img.naturalHeight;
@@ -16,7 +16,8 @@
         let head = 0, tail = 0;
         function white(i) {
           const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
-          return r > 232 && g > 232 && b > 232 && Math.max(r, g, b) - Math.min(r, g, b) < 28;
+          return r > 232 && g > 232 && b > 232 &&
+            Math.max(r, g, b) - Math.min(r, g, b) < 28;
         }
         function add(x, y) {
           const i = y * w + x;
@@ -36,9 +37,31 @@
         S.images[key] = c;
       } else S.images[key] = img;
       S.ready[key] = true;
-    };
+    }
+    img.onload = ready;
     img.onerror = function () { console.warn('Không tải được asset:', path); };
-    img.src = path;
+
+    // Một số file mang đuôi .png nhưng dữ liệu thực tế là WebP; tự nhận dạng MIME.
+    fetch(path).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.arrayBuffer();
+    }).then(function (buffer) {
+      const b = new Uint8Array(buffer);
+      const webp = b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70;
+      const type = webp ? 'image/webp' : 'image/png';
+      const url = URL.createObjectURL(new Blob([buffer], { type }));
+      img.onload = function () { URL.revokeObjectURL(url); ready(); };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        img.onload = ready;
+        img.onerror = function () { console.warn('Không tải được asset:', path); };
+        img.src = path;
+      };
+      img.src = url;
+    }).catch(function () {
+      // Fallback cho trường hợp mở trực tiếp index.html bằng file://.
+      img.src = path;
+    });
   }
 
   S.draw = function (ctx, key, sx, sy, sw, sh, dx, dy, dw, dh, angle) {
