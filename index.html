@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vân Mộng Tu Tiên — MVP Map 1</title>
+<style>
+  /* TẠM THỜI: style.css thuộc phần ChatGPT. Khi có file đó, xoá khối này và dùng <link rel="stylesheet" href="style.css"> */
+  html, body { margin: 0; height: 100%; background: #12121a; display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; background: #000; max-width: 100%; max-height: 100vh; border: 2px solid #3a3a4a; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<!-- Load tuần tự, dùng chung window.Game, KHÔNG dùng ES6 import/export -->
+<script src="src/config.js"></script>
+<script src="src/map.js"></script>
+<script src="src/player.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
